@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>提醒行事曆</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; background:#f4f6f8; color:#1c2733; }
+  header { background:#14532d; color:#fff; padding:14px 16px; position:sticky; top:0; z-index:10; }
+  header h1 { margin:0; font-size:20px; }
+  header .sub { font-size:13px; opacity:.85; margin-top:2px; }
+  main { max-width:720px; margin:0 auto; padding:14px 14px 96px; }
+  .card { background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  label { display:block; font-size:14px; font-weight:600; margin:12px 0 6px; }
+  input[type=text], input[type=date], input[type=time], input[type=number], textarea, select {
+    width:100%; font-size:17px; padding:13px 12px; border:1.5px solid #cbd5e1; border-radius:10px; background:#fff;
+  }
+  textarea { min-height:72px; resize:vertical; }
+  button { font-size:17px; font-weight:700; border:0; border-radius:12px; padding:14px 18px; cursor:pointer; }
+  .primary { background:#16a34a; color:#fff; width:100%; margin-top:16px; }
+  .primary:disabled { background:#94a3b8; }
+  .ghost { background:#e2e8f0; color:#1c2733; }
+  .danger { background:#fee2e2; color:#b91c1c; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs button { flex:1; background:#e2e8f0; color:#475569; padding:12px 0; }
+  .tabs button.active { background:#14532d; color:#fff; }
+  .event { display:flex; gap:12px; align-items:flex-start; padding:14px 0; border-bottom:1px solid #eef2f7; }
+  .event:last-child { border-bottom:0; }
+  .event .datebox { min-width:58px; text-align:center; background:#ecfdf5; border-radius:10px; padding:8px 4px; }
+  .event .datebox .d { font-size:20px; font-weight:800; line-height:1.1; }
+  .event .datebox .m { font-size:12px; color:#64748b; }
+  .event .body { flex:1; min-width:0; }
+  .event .title { font-size:17px; font-weight:700; word-break:break-word; }
+  .event.done .title { text-decoration:line-through; color:#94a3b8; }
+  .event .meta { font-size:13px; color:#64748b; margin-top:3px; word-break:break-word; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; margin-left:6px; vertical-align:2px; }
+  .badge.today { background:#dc2626; color:#fff; }
+  .badge.soon { background:#fef3c7; color:#92400e; }
+  .badge.past { background:#e2e8f0; color:#64748b; }
+  .badge.overdue { background:#7f1d1d; color:#fff; }
+  .event .acts { display:flex; flex-direction:column; gap:6px; }
+  .event .acts button { font-size:14px; padding:9px 12px; }
+  .empty { text-align:center; color:#94a3b8; padding:28px 0; font-size:15px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .chip { border:1.5px solid #cbd5e1; background:#fff; color:#475569; border-radius:999px; padding:10px 16px; font-size:16px; font-weight:700; }
+  .chip.on { background:#14532d; border-color:#14532d; color:#fff; }
+  .cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .cal-head .ym { font-size:18px; font-weight:800; }
+  .cal-head button { background:#e2e8f0; padding:10px 16px; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal .dow { text-align:center; font-size:13px; font-weight:700; color:#64748b; padding:4px 0; }
+  .cal .cell { min-height:56px; border-radius:9px; background:#f8fafc; padding:5px; font-size:14px; cursor:pointer; overflow:hidden; }
+  .cal .cell.other { opacity:.35; }
+  .cal .cell.today { outline:2px solid #16a34a; }
+  .cal .cell .dot-title { display:block; font-size:11px; background:#bbf7d0; border-radius:5px; padding:2px 4px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fab { position:fixed; right:18px; bottom:22px; width:64px; height:64px; border-radius:50%; background:#16a34a; color:#fff; font-size:32px; line-height:1; box-shadow:0 6px 18px rgba(0,0,0,.25); z-index:20; }
+  .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; align-items:flex-end; z-index:30; }
+  .modal-bg.show { display:flex; }
+  .modal { background:#fff; width:100%; max-width:720px; margin:0 auto; border-radius:18px 18px 0 0; padding:20px 18px 28px; max-height:92vh; overflow-y:auto; }
+  .modal h2 { margin:0 0 4px; font-size:19px; }
+  .msg { font-size:14px; margin-top:12px; min-height:20px; }
+  .msg.err { color:#b91c1c; } .msg.ok { color:#15803d; }
+  .hint { font-size:13px; color:#64748b; margin-top:6px; line-height:1.5; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; }
+  .topbar button { background:rgba(255,255,255,.18); color:#fff; font-size:14px; padding:9px 14px; }
+  details.admin { margin-top:6px; }
+  details.admin summary { font-size:14px; color:#64748b; cursor:pointer; padding:8px 0; }
+  .event .thumb { width:72px; height:72px; object-fit:cover; border-radius:10px; flex:none; background:#e2e8f0; }
+  .img-preview { display:none; margin-top:10px; }
+  .img-preview img { max-width:100%; max-height:260px; border-radius:12px; display:block; }
+  .img-preview .row { margin-top:8px; }
+  .att-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+  .att-item { display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; }
+  .att-item img { width:48px; height:48px; object-fit:cover; border-radius:8px; flex:none; }
+  .att-item .att-name { flex:1; min-width:0; font-size:14px; word-break:break-all; }
+  .att-item button { font-size:14px; padding:8px 12px; flex:none; }
+  .custom-remind { display:flex; gap:8px; margin-top:10px; }
+  .custom-remind input { flex:1; }
+  .custom-remind button { flex:none; }
+  input[type=file] { width:100%; font-size:16px; padding:12px; border:1.5px dashed #94a3b8; border-radius:10px; background:#f8fafc; }
+</style>
+</head>
+<body>
+<header>
+  <div class="topbar">
+    <div>
+      <h1>🔔 提醒行事曆</h1>
+      <div class="sub" id="who">登入後新增事情，時間到自動提醒到 Teams</div>
+    </div>
+    <button id="logoutBtn" style="display:none" onclick="logout()">登出</button>
+  </div>
+</header>
+
+<main>
+  <!-- 登入 -->
+  <section id="loginView" class="card">
+    <label for="empId">員工編號</label>
+    <input type="text" id="empId" inputmode="numeric" autocomplete="off" placeholder="例：12345">
+    <label for="empName">姓名（選填，提醒訊息會顯示）</label>
+    <input type="text" id="empName" autocomplete="off" placeholder="例：小陳">
+    <button class="primary" id="loginBtn" onclick="login()">登入</button>
+    <div class="msg" id="loginMsg"></div>
+    <details class="admin">
+      <summary>管理員進階設定</summary>
+      <label for="apiUrl">後台 API 網址（Apps Script 網頁應用程式）</label>
+      <input type="text" id="apiUrl" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+      <div class="hint">部署後填一次即可，會存在這台裝置。若已內建在程式裡可留空。</div>
+      <button class="ghost" style="width:100%;margin-top:10px" onclick="saveApiUrl()">儲存 API 網址</button>
+    </details>
+  </section>
+
+  <!-- 主畫面 -->
+  <section id="appView" style="display:none">
+    <div class="tabs">
+      <button id="tabList" class="active" onclick="switchTab('list')">清單</button>
+      <button id="tabCal" onclick="switchTab('cal')">月曆</button>
+    </div>
+
+    <div id="listView" class="card">
+      <div id="eventList"><div class="empty">載入中…</div></div>
+    </div>
+
+    <div id="calView" class="card" style="display:none">
+      <div class="cal-head">
+        <button onclick="moveMonth(-1)">‹ 上月</button>
+        <div class="ym" id="calTitle"></div>
+        <button onclick="moveMonth(1)">下月 ›</button>
+      </div>
+      <div class="cal" id="calGrid"></div>
+      <div class="hint">點日期可直接新增那天的事情；點清單裡的事情可編輯。</div>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" style="display:none" onclick="openForm()">＋</button>
+
+<!-- 新增 / 編輯 -->
+<div class="modal-bg" id="formBg">
+  <div class="modal">
+    <h2 id="formTitle">新增事情</h2>
+    <label for="fTitle">事情標題 *</label>
+    <input type="text" id="fTitle" placeholder="例：繳交盤點表、廠商送貨、證照到期">
+    <div class="row">
+      <div>
+        <label for="fDate">日期 *</label>
+        <input type="date" id="fDate">
+      </div>
+      <div>
+        <label for="fTime">時間（選填）</label>
+        <input type="time" id="fTime">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="fAssigneeName">負責人姓名（選填）</label>
+        <input type="text" id="fAssigneeName" autocomplete="off" placeholder="例：小陳">
+      </div>
+      <div>
+        <label for="fAssigneeId">負責人員編（選填）</label>
+        <input type="text" id="fAssigneeId" inputmode="numeric" autocomplete="off" placeholder="例：12345">
+      </div>
+    </div>
+    <div class="hint">填了負責人員編，對方登入看得到這筆、可以標完成；編輯與刪除只有建立者可以。留空就是自己負責。</div>
+    <div class="row">
+      <div>
+        <label for="fRecurrence">重複</label>
+        <select id="fRecurrence" onchange="onRecurrenceChange()">
+          <option value="none">不重複</option>
+          <option value="weekly">每週</option>
+          <option value="monthly">每月</option>
+          <option value="yearly">每年</option>
+        </select>
+      </div>
+      <div id="recurUntilWrap" style="display:none">
+        <label for="fRecurUntil">重複到（選填）</label>
+        <input type="date" id="fRecurUntil">
+      </div>
+    </div>
+    <div class="hint">週期事情按「✓ 完成」會自動排下一次（每週＋7 天、每月／每年同日）。</div>
+    <div class="row">
+      <div>
+        <label for="fOverdueEvery">逾期再提醒</label>
+        <select id="fOverdueEvery">
+          <option value="1">每天</option>
+          <option value="3">每 3 天</option>
+          <option value="7">每 7 天</option>
+        </select>
+      </div>
+      <div>
+        <label for="fRemindTime">提醒發送時間</label>
+        <input type="time" id="fRemindTime" value="08:00">
+      </div>
+    </div>
+    <div class="hint">逾期未完成依上面間隔再提醒，直到標完成。發送時間預設早上 8:00，可改成其它時間（約 15 分鐘內發出）。</div>
+    <label>提前幾天提醒到 Teams（可複選）</label>
+    <div class="chips" id="remindChips"></div>
+    <div class="custom-remind">
+      <input type="number" id="fCustomRemind" inputmode="numeric" min="0" max="365" placeholder="自訂天數，例：14">
+      <button type="button" class="ghost" onclick="addCustomRemind()">＋ 加入</button>
+    </div>
+    <div class="hint">除了 7／3／1 天前與當天，也可自己加其它天數（0–365）。「當天」= 當天依發送時間提醒。</div>
+    <label for="fNote">備註（選填）</label>
+    <textarea id="fNote" placeholder="補充說明，會一起出現在 Teams 提醒裡"></textarea>
+    <label for="fImage">附件（選填，最多 6 個）</label>
+    <input type="file" id="fImage" multiple
+      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+      onchange="onFilesSelected(this)">
+    <div class="hint">可附圖片、PDF、Word、Excel、TXT，最多 6 個；照片自動壓縮，檔案每個約 8MB 內。Teams 提醒會顯示第一張圖並附開啟按鈕。請勿上傳含個資或公司機密的檔案。</div>
+    <div class="att-list" id="attList"></div>
+    <div class="msg" id="formMsg"></div>
+    <button class="primary" id="saveBtn" onclick="saveEvent()">儲存</button>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" onclick="closeForm()">取消</button>
+      <button class="danger" id="deleteBtn" style="display:none" onclick="deleteEvent()">刪除這筆</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 管理員部署後把 Apps Script 網址填在這裡，員工就不用自己填
+  var DEFAULT_API_URL = '';
+
+  var REMIND_OPTIONS = [
+    { days: 7, label: '7 天前' }, { days: 3, label: '3 天前' },
+    { days: 1, label: '前一天' }, { days: 0, label: '當天' }
+  ];
+
+  var state = {
+    employeeId: localStorage.getItem('rc_emp_id') || '',
+    employeeName: localStorage.getItem('rc_emp_name') || '',
+    events: [],
+    editingId: null,
+    pendingAttachments: [],  // [{dataUrl, name, mime, isImage}] 新選的附件
+    existingAttachments: [], // 編輯時原有附件
+    removeAttachmentIds: [], // 編輯時要移除的原附件 id
+    remindSel: { 1: true, 0: true },
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth()
+  };
+
+  function apiUrl() {
+    return (localStorage.getItem('rc_api_url') || DEFAULT_API_URL || '').trim();
+  }
+  function saveApiUrl() {
+    var v = document.getElementById('apiUrl').value.trim();
+    if (v) localStorage.setItem('rc_api_url', v); else localStorage.removeItem('rc_api_url');
+    setMsg('loginMsg', 'API 網址已儲存。', 'ok');
+  }
+
+  function api(action, payload) {
+    var url = apiUrl();
+    if (!url) return Promise.reject(new Error('尚未設定後台 API 網址，請管理員先在登入頁下方填入。'));
+    var body = Object.assign({ action: action, employeeId: state.employeeId, employeeName: state.employeeName }, payload || {});
+    // text/plain 避免 CORS 預檢，Apps Script 才收得到
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.ok) throw new Error(data.error || '操作失敗，請再試一次。');
+        return data;
+      });
+  }
+
+  function setMsg(id, text, cls) {
+    var el = document.getElementById(id);
+    el.textContent = text || '';
+    el.className = 'msg ' + (cls || '');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function daysUntil(dateStr) {
+    var a = todayStr().split('-'), b = dateStr.split('-');
+    return Math.round((Date.UTC(+b[0], +b[1] - 1, +b[2]) - Date.UTC(+a[0], +a[1] - 1, +a[2])) / 86400000);
+  }
+  function remindLabel(days) {
+    return days.map(function (d) { return d === 0 ? '當天' : d === 1 ? '前一天' : d + ' 天前'; }).join('、');
+  }
+  function normalizeId(id) {
+    var s = String(id == null ? '' : id).trim().replace(/^'/, '');
+    if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, '');
+    return s;
+  }
+  function isMine(ev) { return normalizeId(ev.employeeId) === normalizeId(state.employeeId); }
+  function personLabel(name, id) {
+    return name ? name + (id ? '（' + id + '）' : '') : '員編 ' + id;
+  }
+  function recurrenceLabel(ev) {
+    return ev.recurrence === 'weekly' ? '🔁 每週'
+      : ev.recurrence === 'monthly' ? '🔁 每月'
+      : ev.recurrence === 'yearly' ? '🔁 每年' : '';
+  }
+  function eventAttachments(ev) {
+    if (ev.attachments && ev.attachments.length) return ev.attachments;
+    return ev.imageUrl ? [{ id: '', url: ev.imageUrl, name: ev.imageName || '', isImage: true }] : [];
+  }
+  function firstImageUrl(ev) {
+    var atts = eventAttachments(ev);
+    for (var i = 0; i < atts.length; i++) if (atts[i].isImage) return atts[i].url;
+    return '';
+  }
+
+  /* ---------- 登入 ---------- */
+  function login() {
+    var id = document.getElementById('empId').value.trim();
+    var name = document.getElementById('empName').value.trim();
+    if (!id) { setMsg('loginMsg', '請輸入員工編號。', 'err'); return; }
+    state.employeeId = id; state.employeeName = name;
+    var btn = document.getElementById('loginBtn');
+    btn.disabled = true; btn.textContent = '登入中…';
+    api('list').then(function (data) {
+      localStorage.setItem('rc_emp_id', id);
+      localStorage.setItem('rc_emp_name', name);
+      state.events = data.events;
+      showApp();
+    }).catch(function (err) {
+      setMsg('loginMsg', err.message, 'err');
+    }).finally(function () {
+      btn.disabled = false; btn.textContent = '登入';
+    });
+  }
+  function logout() {
+    localStorage.removeItem('rc_emp_id');
+    localStorage.removeItem('rc_emp_name');
+    state.employeeId = ''; state.employeeName = ''; state.events = [];
+    document.getElementById('loginView').style.display = '';
+    document.getElementById('appView').style.display = 'none';
+    document.getElementById('fab').style.display = 'none';
+    document.getElementById('logoutBtn').style.display = 'none';
+    document.getElementById('who').textContent = '登入後新增事情，時間到自動提醒到 Teams';
+  }
+  function showApp() {
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('appView').style.display = '';
+    document.getElementById('fab').style.display = '';
+    document.getElementById('logoutBtn').style.display = '';
+    document.getElementById('who').textContent =
+      (state.employeeName ? state.employeeName + '（' : '員編 ') + state.employeeId + (state.employeeName ? '）' : '') + '・自己建立與指派給我的事情';
+    renderList(); renderCal();
+  }
+  function refresh() {
+    return api('list').then(function (data) {
+      state.events = data.events;
+      renderList(); renderCal();
+    });
+  }
+
+  /* ---------- 清單 ---------- */
+  function switchTab(tab) {
+    document.getElementById('tabList').className = tab === 'list' ? 'active' : '';
+    document.getElementById('tabCal').className = tab === 'cal' ? 'active' : '';
+    document.getElementById('listView').style.display = tab === 'list' ? '' : 'none';
+    document.getElementById('calView').style.display = tab === 'cal' ? '' : 'none';
+  }
+  function renderList() {
+    var box = document.getElementById('eventList');
+    if (!state.events.length) {
+      box.innerHTML = '<div class="empty">還沒有事情，點右下角 ＋ 新增第一筆。</div>';
+      return;
+    }
+    box.innerHTML = state.events.map(function (ev) {
+      var until = daysUntil(ev.date);
+      var badge = '';
+      if (!ev.done) {
+        if (until === 0) badge = '<span class="badge today">今天</span>';
+        else if (until === 1) badge = '<span class="badge soon">明天</span>';
+        else if (until > 1 && until <= 7) badge = '<span class="badge soon">' + until + ' 天後</span>';
+        else if (until < 0) badge = '<span class="badge overdue">逾期 ' + (-until) + ' 天</span>';
+      }
+      var parts = ev.date.split('-');
+      var rec = recurrenceLabel(ev);
+      var assignee = (ev.assigneeId || ev.assigneeName)
+        ? '・負責：' + esc(personLabel(ev.assigneeName, ev.assigneeId)) : '';
+      var creator = !isMine(ev)
+        ? '・建立：' + esc(personLabel(ev.employeeName, ev.employeeId)) : '';
+      return '<div class="event' + (ev.done ? ' done' : '') + '">' +
+        '<div class="datebox"><div class="d">' + (+parts[2]) + '</div><div class="m">' + (+parts[1]) + ' 月</div></div>' +
+        (firstImageUrl(ev) ? '<img class="thumb" src="' + esc(firstImageUrl(ev)) + '" alt="附件圖片" loading="lazy" onclick="openEvent(\'' + ev.id + '\')">' : '') +
+        '<div class="body" onclick="openEvent(\'' + ev.id + '\')">' +
+          '<div class="title">' + esc(ev.title) + badge + '</div>' +
+          '<div class="meta">' + ev.date + (ev.time ? ' ' + ev.time : '') + (rec ? '・' + rec : '') +
+            '・提醒：' + remindLabel(ev.remindDays) + ' ' + esc(ev.remindTime || '08:00') +
+            (eventAttachments(ev).length ? '・📎' + eventAttachments(ev).length : '') +
+            assignee + creator + '</div>' +
+          (ev.note ? '<div class="meta">' + esc(ev.note) + '</div>' : '') +
+        '</div>' +
+        '<div class="acts"><button class="ghost" onclick="toggleDone(\'' + ev.id + '\',' + (!ev.done) + ')">' +
+          (ev.done ? '取消完成' : '✓ 完成') + '</button></div>' +
+      '</div>';
+    }).join('');
+  }
+  function openEvent(id) {
+    var ev = state.events.filter(function (e) { return e.id === id; })[0];
+    if (ev && !isMine(ev)) {
+      alert('這筆由 ' + personLabel(ev.employeeName, ev.employeeId) + ' 建立，你是負責人。\n' +
+        '你可以按「✓ 完成」；要改內容或刪除，請建立者操作。' +
+        (ev.note ? '\n備註：' + ev.note : ''));
+      return;
+    }
+    openForm(id);
+  }
+  function toggleDone(id, done) {
+    var ev = state.events.filter(function (e) { return e.id === id; })[0];
+    api('toggleDone', { id: id, done: done }).then(function (data) {
+      return refresh().then(function () {
+        if (done && ev && ev.recurrence && ev.recurrence !== 'none' && data.event) {
+          alert(data.event.done
+            ? '本次完成，週期已結束（超過重複截止日）。'
+            : '本次完成，下一次排在 ' + data.event.date + '。');
+        }
+      });
+    }).catch(function (err) { alert(err.message); });
+  }
+
+  /* ---------- 月曆 ---------- */
+  function moveMonth(delta) {
+    state.calMonth += delta;
+    if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+    if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+    renderCal();
+  }
+  function renderCal() {
+    var y = state.calYear, m = state.calMonth;
+    document.getElementById('calTitle').textContent = y + ' 年 ' + (m + 1) + ' 月';
+    var first = new Date(y, m, 1);
+    var startDow = first.getDay();
+    var daysInMonth = new Date(y, m + 1, 0).getDate();
+    var today = todayStr();
+    var byDate = {};
+    state.events.forEach(function (ev) {
+      (byDate[ev.date] = byDate[ev.date] || []).push(ev);
+    });
+    var html = ['日', '一', '二', '三', '四', '五', '六']
+      .map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+    for (var i = 0; i < startDow; i++) html += '<div class="cell other"></div>';
+    for (var d = 1; d <= daysInMonth; d++) {
+      var ds = y + '-' + pad(m + 1) + '-' + pad(d);
+      var titles = (byDate[ds] || []).slice(0, 2)
+        .map(function (ev) { return '<span class="dot-title">' + (ev.recurrence && ev.recurrence !== 'none' ? '🔁 ' : '') + (eventAttachments(ev).length ? '📎 ' : '') + esc(ev.title) + '</span>'; }).join('');
+      html += '<div class="cell' + (ds === today ? ' today' : '') + '" onclick="openForm(null,\'' + ds + '\')">' +
+        d + titles + '</div>';
+    }
+    document.getElementById('calGrid').innerHTML = html;
+  }
+
+  /* ---------- 新增 / 編輯 ---------- */
+  function renderChips() {
+    var standard = {};
+    REMIND_OPTIONS.forEach(function (o) { standard[o.days] = o.label; });
+    var custom = Object.keys(state.remindSel)
+      .map(Number)
+      .filter(function (d) { return state.remindSel[d] && !(d in standard); })
+      .sort(function (a, b) { return b - a; });
+    var opts = custom.map(function (d) { return { days: d, label: d + ' 天前' }; })
+      .concat(REMIND_OPTIONS);
+    document.getElementById('remindChips').innerHTML = opts.map(function (o) {
+      return '<button type="button" class="chip' + (state.remindSel[o.days] ? ' on' : '') +
+        '" onclick="toggleChip(' + o.days + ')">' + o.label + '</button>';
+    }).join('');
+  }
+  function toggleChip(days) {
+    state.remindSel[days] = !state.remindSel[days];
+    renderChips();
+  }
+  function addCustomRemind() {
+    var input = document.getElementById('fCustomRemind');
+    var n = parseInt(input.value, 10);
+    if (isNaN(n) || n < 0 || n > 365) {
+      setMsg('formMsg', '自訂天數請填 0–365 的整數。', 'err');
+      return;
+    }
+    state.remindSel[n] = true;
+    input.value = '';
+    setMsg('formMsg', '');
+    renderChips();
+  }
+  function openForm(id, presetDate) {
+    state.editingId = id || null;
+    var ev = id ? state.events.filter(function (e) { return e.id === id; })[0] : null;
+    document.getElementById('formTitle').textContent = ev ? '編輯事情' : '新增事情';
+    document.getElementById('fTitle').value = ev ? ev.title : '';
+    document.getElementById('fDate').value = ev ? ev.date : (presetDate || todayStr());
+    document.getElementById('fTime').value = ev ? (ev.time || '') : '';
+    document.getElementById('fAssigneeName').value = ev ? (ev.assigneeName || '') : '';
+    document.getElementById('fAssigneeId').value = ev ? (ev.assigneeId || '') : '';
+    document.getElementById('fRecurrence').value = ev ? (ev.recurrence || 'none') : 'none';
+    document.getElementById('fRecurUntil').value = ev ? (ev.recurUntil || '') : '';
+    document.getElementById('fOverdueEvery').value = String(ev && ev.overdueEveryDays ? ev.overdueEveryDays : 1);
+    document.getElementById('fRemindTime').value = ev && ev.remindTime ? ev.remindTime : '08:00';
+    document.getElementById('fCustomRemind').value = '';
+    onRecurrenceChange();
+    document.getElementById('fNote').value = ev ? (ev.note || '') : '';
+    state.remindSel = {};
+    (ev ? ev.remindDays : [1, 0]).forEach(function (d) { state.remindSel[d] = true; });
+    renderChips();
+    state.pendingAttachments = [];
+    state.removeAttachmentIds = [];
+    state.existingAttachments = ev ? eventAttachments(ev).slice() : [];
+    document.getElementById('fImage').value = '';
+    renderAttachments();
+    document.getElementById('deleteBtn').style.display = ev ? '' : 'none';
+    setMsg('formMsg', '');
+    document.getElementById('formBg').className = 'modal-bg show';
+  }
+  function onRecurrenceChange() {
+    var v = document.getElementById('fRecurrence').value;
+    document.getElementById('recurUntilWrap').style.display = v === 'none' ? 'none' : '';
+    if (v === 'none') document.getElementById('fRecurUntil').value = '';
+  }
+  function closeForm() {
+    document.getElementById('formBg').className = 'modal-bg';
+  }
+  /* ---------- 附件（最多 6 個；圖片先在手機上壓縮） ---------- */
+  var MAX_ATTACHMENTS = 6;
+  var FILE_MIMES = {
+    pdf: 'application/pdf', txt: 'text/plain', doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  };
+  function renderAttachments() {
+    var items = state.existingAttachments.map(function (a, i) {
+      return { att: a, kind: 'existing', idx: i };
+    }).concat(state.pendingAttachments.map(function (a, i) {
+      return { att: a, kind: 'pending', idx: i };
+    }));
+    document.getElementById('attList').innerHTML = items.map(function (it) {
+      var a = it.att;
+      var thumb = a.isImage
+        ? '<img src="' + esc(a.dataUrl || a.url) + '" alt="">'
+        : '<span style="font-size:26px">📄</span>';
+      return '<div class="att-item">' + thumb +
+        '<div class="att-name">' + esc(a.name || '附件') + '</div>' +
+        '<button type="button" class="danger" onclick="removeAttachment(\'' + it.kind + '\',' + it.idx + ')">移除</button></div>';
+    }).join('');
+  }
+  function removeAttachment(kind, idx) {
+    if (kind === 'existing') {
+      var removed = state.existingAttachments.splice(idx, 1)[0];
+      if (removed && removed.id) state.removeAttachmentIds.push(removed.id);
+    } else {
+      state.pendingAttachments.splice(idx, 1);
+    }
+    renderAttachments();
+  }
+  function fileMime(file) {
+    if (file.type) return file.type;
+    var ext = String(file.name || '').split('.').pop().toLowerCase();
+    return FILE_MIMES[ext] || '';
+  }
+  function readFileAsDataUrl(file, mime) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        // 有些手機給的 type 是空的，補上正確 mime 後台才收
+        var s = String(reader.result || '');
+        if (s.indexOf('data:;base64,') === 0) s = 'data:' + mime + ';base64,' + s.slice(13);
+        resolve(s);
+      };
+      reader.onerror = function () { reject(new Error('檔案讀取失敗：' + file.name)); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function onFilesSelected(input) {
+    var files = Array.prototype.slice.call(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    var current = state.existingAttachments.length + state.pendingAttachments.length;
+    if (current + files.length > MAX_ATTACHMENTS) {
+      setMsg('formMsg', '附件最多 ' + MAX_ATTACHMENTS + ' 個，目前已有 ' + current + ' 個。', 'err');
+      return;
+    }
+    setMsg('formMsg', '附件處理中…');
+    var jobs = files.map(function (file) {
+      var mime = fileMime(file);
+      if (/^image\//.test(mime)) {
+        return compressImage(file).then(function (dataUrl) {
+          return { dataUrl: dataUrl, name: file.name || 'image.jpg', mime: 'image/jpeg', isImage: true };
+        });
+      }
+      var allowed = Object.keys(FILE_MIMES).map(function (k) { return FILE_MIMES[k]; });
+      if (allowed.indexOf(mime) < 0) {
+        return Promise.reject(new Error('不支援的檔案格式：' + file.name + '（請用圖片、PDF、Word、Excel、TXT）'));
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        return Promise.reject(new Error('檔案太大了（上限約 8MB）：' + file.name));
+      }
+      return readFileAsDataUrl(file, mime).then(function (dataUrl) {
+        return { dataUrl: dataUrl, name: file.name, mime: mime, isImage: false };
+      });
+    });
+    Promise.all(jobs).then(function (atts) {
+      state.pendingAttachments = state.pendingAttachments.concat(atts);
+      renderAttachments();
+      setMsg('formMsg', '');
+    }).catch(function (err) {
+      setMsg('formMsg', err.message, 'err');
+    });
+  }
+  // 最長邊縮到 1280px、JPEG 品質 0.82；壓完仍太大就再降品質
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type || '')) { reject(new Error('請選擇圖片檔案。')); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var maxSide = 1280;
+        var scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var quality = 0.82;
+        var dataUrl = canvas.toDataURL('image/jpeg', quality);
+        while (dataUrl.length > 1800000 && quality > 0.4) {
+          quality -= 0.12;
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+        if (dataUrl.length > 2800000) { reject(new Error('圖片太大了，請換一張或裁小一點再上傳。')); return; }
+        resolve(dataUrl);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('這張圖片讀不出來（HEIC 有時會這樣），請先轉成 JPG 再上傳。'));
+      };
+      img.src = url;
+    });
+  }
+
+  function saveEvent() {
+    var title = document.getElementById('fTitle').value.trim();
+    var date = document.getElementById('fDate').value;
+    if (!title) { setMsg('formMsg', '請填寫事情標題。', 'err'); return; }
+    if (!date) { setMsg('formMsg', '請選擇日期。', 'err'); return; }
+    var remindDays = Object.keys(state.remindSel)
+      .map(Number)
+      .filter(function (d) { return state.remindSel[d]; })
+      .sort(function (a, b) { return b - a; });
+    if (!remindDays.length) { setMsg('formMsg', '請至少選一個提醒時間。', 'err'); return; }
+    var recurrence = document.getElementById('fRecurrence').value;
+    var recurUntil = recurrence === 'none' ? '' : document.getElementById('fRecurUntil').value;
+    if (recurUntil && recurUntil < date) { setMsg('formMsg', '重複截止日期不能早於事情日期。', 'err'); return; }
+    var payload = {
+      title: title, date: date,
+      time: document.getElementById('fTime').value,
+      note: document.getElementById('fNote').value.trim(),
+      remindDays: remindDays,
+      assigneeName: document.getElementById('fAssigneeName').value.trim(),
+      assigneeId: document.getElementById('fAssigneeId').value.trim(),
+      recurrence: recurrence,
+      recurUntil: recurUntil,
+      overdueEveryDays: parseInt(document.getElementById('fOverdueEvery').value, 10) || 1,
+      remindTime: document.getElementById('fRemindTime').value || '08:00'
+    };
+    if (state.pendingAttachments.length) {
+      payload.attachments = state.pendingAttachments.map(function (a) {
+        return { dataUrl: a.dataUrl, name: a.name };
+      });
+    }
+    if (state.editingId && state.removeAttachmentIds.length) {
+      payload.removeAttachmentIds = state.removeAttachmentIds;
+    }
+    var btn = document.getElementById('saveBtn');
+    btn.disabled = true; btn.textContent = '儲存中…';
+    var req = state.editingId
+      ? api('update', Object.assign({ id: state.editingId }, payload))
+      : api('add', payload);
+    req.then(function () { closeForm(); return refresh(); })
+      .catch(function (err) { setMsg('formMsg', err.message, 'err'); })
+      .finally(function () { btn.disabled = false; btn.textContent = '儲存'; });
+  }
+  function deleteEvent() {
+    if (!state.editingId || !confirm('確定刪除這筆事情？')) return;
+    api('delete', { id: state.editingId })
+      .then(function () { closeForm(); return refresh(); })
+      .catch(function (err) { setMsg('formMsg', err.message, 'err'); });
+  }
+
+  /* ---------- 啟動 ---------- */
+  document.getElementById('apiUrl').value = localStorage.getItem('rc_api_url') || '';
+  if (state.employeeId) {
+    document.getElementById('empId').value = state.employeeId;
+    document.getElementById('empName').value = state.employeeName;
+    api('list').then(function (data) {
+      state.events = data.events;
+      showApp();
+    }).catch(function () { /* 保持登入畫面 */ });
+  }
+</script>
+</body>
+</html>
