@@ -182,19 +182,11 @@
     <div class="hint">週期事情按「✓ 完成」會自動排下一次（每週＋7 天、每月／每年同日）。</div>
     <div class="row">
       <div>
-        <label for="fOverdueEvery">逾期再提醒</label>
-        <select id="fOverdueEvery">
-          <option value="1">每天</option>
-          <option value="3">每 3 天</option>
-          <option value="7">每 7 天</option>
-        </select>
-      </div>
-      <div>
         <label for="fRemindTime">提醒發送時間</label>
         <input type="time" id="fRemindTime" value="08:00">
       </div>
     </div>
-    <div class="hint">逾期未完成依上面間隔再提醒，直到標完成。發送時間預設早上 8:00，可改成其它時間（約 15 分鐘內發出）。</div>
+    <div class="hint">發送時間預設早上 8:00，可改成其它時間（約 15 分鐘內發出）。</div>
     <label>提前幾天提醒到 Teams（可複選）</label>
     <div class="chips" id="remindChips"></div>
     <div class="custom-remind">
@@ -494,7 +486,6 @@
     document.getElementById('fAssigneeId').value = ev ? (ev.assigneeId || '') : '';
     document.getElementById('fRecurrence').value = ev ? (ev.recurrence || 'none') : 'none';
     document.getElementById('fRecurUntil').value = ev ? (ev.recurUntil || '') : '';
-    document.getElementById('fOverdueEvery').value = String(ev && ev.overdueEveryDays ? ev.overdueEveryDays : 1);
     document.getElementById('fRemindTime').value = ev && ev.remindTime ? ev.remindTime : '08:00';
     document.getElementById('fCustomRemind').value = '';
     onRecurrenceChange();
@@ -662,7 +653,6 @@
       assigneeId: document.getElementById('fAssigneeId').value.trim(),
       recurrence: recurrence,
       recurUntil: recurUntil,
-      overdueEveryDays: parseInt(document.getElementById('fOverdueEvery').value, 10) || 1,
       remindTime: document.getElementById('fRemindTime').value || '08:00'
     };
     if (state.pendingAttachments.length) {
