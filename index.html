@@ -148,13 +148,6 @@
     <input type="text" id="empName" autocomplete="off" placeholder="例：小陳">
     <button class="primary" id="loginBtn" onclick="login()">登入</button>
     <div class="msg" id="loginMsg"></div>
-    <details class="admin">
-      <summary>管理員進階設定</summary>
-      <label for="apiUrl">後台 API 網址（Apps Script 網頁應用程式）</label>
-      <input type="text" id="apiUrl" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
-      <div class="hint">部署後填一次即可，會存在這台裝置。若已內建在程式裡可留空。</div>
-      <button class="ghost" style="width:100%;margin-top:10px" onclick="saveApiUrl()">儲存 API 網址</button>
-    </details>
   </section>
 
   <!-- 主畫面 -->
@@ -283,17 +276,12 @@
   };
 
   function apiUrl() {
-    return (localStorage.getItem('rc_api_url') || DEFAULT_API_URL || '').trim();
-  }
-  function saveApiUrl() {
-    var v = document.getElementById('apiUrl').value.trim();
-    if (v) localStorage.setItem('rc_api_url', v); else localStorage.removeItem('rc_api_url');
-    setMsg('loginMsg', 'API 網址已儲存。', 'ok');
+    return (DEFAULT_API_URL || '').trim();
   }
 
   function api(action, payload) {
     var url = apiUrl();
-    if (!url) return Promise.reject(new Error('尚未設定後台 API 網址，請管理員先在登入頁下方填入。'));
+    if (!url) return Promise.reject(new Error('後台尚未設定，請聯絡管理員。'));
     var body = Object.assign({ action: action, employeeId: state.employeeId, employeeName: state.employeeName }, payload || {});
     // text/plain 避免 CORS 預檢，Apps Script 才收得到
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
@@ -901,7 +889,6 @@
   }
 
   /* ---------- 啟動 ---------- */
-  document.getElementById('apiUrl').value = localStorage.getItem('rc_api_url') || '';
   if (state.employeeId) {
     document.getElementById('empId').value = state.employeeId;
     document.getElementById('empName').value = state.employeeName;
